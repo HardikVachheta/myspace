@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState} from 'react';import {motion} from 'framer-motion';import {Users,Gift,CalendarDays,GraduationCap,ArrowUpRight,Plus,Search,Upload,MoreHorizontal,Clock3,Sparkles,BookOpen,MapPin,Mail,Phone,Trash2,Edit3,CloudSun,CalendarCheck} from 'lucide-react';import toast from 'react-hot-toast';import api from '../services/api';import {useAuth} from '../context/AuthContext';
+import React, {useEffect,useMemo,useRef,useState} from 'react';import {motion} from 'framer-motion';import {Users,Gift,CalendarDays,GraduationCap,ArrowUpRight,Plus,Search,Upload,MoreHorizontal,Clock3,Sparkles,BookOpen,MapPin,Mail,Phone,Trash2,Edit3,CloudSun,CalendarCheck} from 'lucide-react';import toast from 'react-hot-toast';import api from '../services/api';import {useAuth} from '../context/AuthContext';
 import PanchangCalendar from './PanchangCalendar';
 import '../panchang.css';
 const fade={initial:{opacity:0,y:12},animate:{opacity:1,y:0},transition:{duration:.35}};
