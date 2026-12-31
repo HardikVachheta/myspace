@@ -1,0 +1,444 @@
+.panchang-root * {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+
+
+.panchang-app {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 18px 14px 40px;
+}
+
+.panchang-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.panchang-header h1 {
+  font-size: 1.5rem;
+  color: #7c2d12;
+}
+
+.panchang-subtitle {
+  font-size: 0.9rem;
+  color: #6b7280;
+  margin-top: 2px;
+}
+
+.panchang-month-select {
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid #d1d5db;
+  background: #fff;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #7c2d12;
+  cursor: pointer;
+}
+
+.panchang-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.panchang-controls button {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid #d1d5db;
+  background: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.15s;
+}
+
+.panchang-controls button.panchang-active {
+  background: #7c2d12;
+  color: #fff;
+  border-color: #7c2d12;
+}
+
+.panchang-error-box {
+  background: #fee2e2;
+  color: #991b1b;
+  padding: 10px 14px;
+  border-radius: 8px;
+  margin-bottom: 14px;
+  font-size: 0.9rem;
+}
+
+.panchang-layout {
+  display: grid;
+  grid-template-columns: 1fr 330px;
+  gap: 18px;
+  align-items: start;
+}
+
+.panchang-calendar-card,
+.panchang-detail-card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 14px;
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.06);
+}
+
+.panchang-month-ribbon {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #7c2d12;
+  color: #fff;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  margin-bottom: 10px;
+}
+
+.panchang-ribbon-guj {
+  background: rgba(255, 255, 255, 0.2);
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+
+.panchang-weekdays,
+.panchang-days-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+
+.panchang-weekday {
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.78rem;
+  color: #6b7280;
+  padding: 6px 0;
+}
+
+.panchang-day-cell {
+  min-height: 92px;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid #e5e7eb;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: transform 0.1s, border-color 0.15s;
+  background: #fff;
+}
+
+.panchang-day-cell:hover {
+  border-color: #ea580c;
+}
+
+.panchang-day-cell.panchang-selected {
+  outline: 2px solid #7c2d12;
+  transform: scale(1.02);
+  z-index: 1;
+}
+
+.panchang-day-cell.panchang-today-highlight {
+  box-shadow: 0 0 0 2px #16a34a inset;
+}
+
+.panchang-day-cell.panchang-poonam {
+  background: #fef9c3;
+  border-color: #eab308;
+}
+
+.panchang-day-cell.panchang-amas {
+  background: #e5e7eb;
+  border-color: #6b7280;
+}
+
+.panchang-day-cell.panchang-ekadashi {
+  background: #e0f2fe;
+  border-color: #0284c7;
+}
+
+.panchang-day-cell.panchang-festival {
+  background: #ffedd5;
+  border-color: #f97316;
+}
+
+/* Desktop aur sabke liye base */
+.panchang-day-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+}
+
+.panchang-guj-month-label {
+  font-size: 0.62rem;
+  color: #7c2d12;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.panchang-day-num {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #111827;
+}
+
+.panchang-day-tithi {
+  font-size: 0.7rem;
+  color: #374151;
+  line-height: 1.25;
+}
+
+.panchang-paksha-tag {
+  font-weight: 600;
+  color: #7c2d12;
+}
+
+.panchang-ekadashi-label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #0369a1;
+  background: #bae6fd;
+  padding: 2px 5px;
+  border-radius: 4px;
+  text-align: center;
+  margin-top: auto;
+}
+
+.panchang-festival-label {
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: #fff;
+  background: #ea580c;
+  padding: 2px 5px;
+  border-radius: 4px;
+  margin-top: auto;
+  line-height: 1.2;
+  word-break: break-word;
+}
+
+.panchang-swipe-hint {
+  display: none;
+  text-align: center;
+  font-size: 0.75rem;
+  color: #6b7280;
+  margin-top: 10px;
+}
+
+/* Detail Side Panel */
+.panchang-detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.panchang-detail-header h2 {
+  font-size: 1.15rem;
+  color: #7c2d12;
+}
+
+.panchang-detail-sub {
+  font-size: 0.85rem;
+  color: #6b7280;
+}
+
+.panchang-detail-festival-banner {
+  background: #ffedd5;
+  color: #9a3412;
+  border: 1px solid #fdba74;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  margin-bottom: 12px;
+}
+
+.panchang-detail-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid #f3f4f6;
+  font-size: 0.88rem;
+}
+
+/* Choghadiya Section */
+.panchang-choghadiya-section {
+  margin-top: 16px;
+}
+
+.panchang-chog-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.panchang-chog-tabs button {
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  background: #f9fafb;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.panchang-chog-tabs button.panchang-active {
+  background: #7c2d12;
+  color: #fff;
+  border-color: #7c2d12;
+}
+
+.panchang-chog-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.panchang-chog-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+}
+
+.panchang-chog-item.panchang-good {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.panchang-chog-item.panchang-neutral {
+  background: #fef9c3;
+  color: #854d0e;
+}
+
+.panchang-chog-item.panchang-bad {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+/* Mobile Responsive (Android / Small Screens) */
+@media (max-width: 860px) {
+  .panchang-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .panchang-header h1 {
+    font-size: 1.25rem;
+  }
+
+  .panchang-calendar-card {
+    padding: 8px;
+  }
+
+  .panchang-weekdays,
+  .panchang-days-grid {
+    gap: 4px;
+  }
+
+  .panchang-day-cell {
+    min-height: 76px;
+    padding: 4px;
+  }
+
+  .panchang-day-num {
+    font-size: 0.85rem;
+  }
+
+  .panchang-day-tithi {
+    font-size: 0.62rem;
+  }
+
+  .panchang-festival-label {
+    font-size: 0.56rem;
+    padding: 2px 3px;
+  }
+
+  .panchang-swipe-hint {
+    display: block;
+  }
+}
+ /* Mobile Responsive (100% Zoom par bilkul screenshot jaisa view) */
+@media (max-width: 600px) {
+  .panchang-app {
+    padding: 10px 6px 30px;
+  }
+
+  .panchang-calendar-card {
+    padding: 8px 4px;
+    overflow-x: hidden;
+  }
+
+  .panchang-weekdays,
+  .panchang-days-grid {
+    gap: 3px;
+  }
+
+  .panchang-day-cell {
+    min-height: 68px;
+    padding: 4px 2px;
+    border-radius: 6px;
+    gap: 2px;
+    overflow: hidden;
+  }
+
+  .panchang-day-top {
+    gap: 1px;
+  }
+
+  .panchang-day-num {
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+
+  .panchang-guj-month-label {
+    font-size: 0.44rem;
+    background: transparent;
+    padding: 0;
+    line-height: 1;
+  }
+
+  /* Moon SVG icon ko mobile par thoda chhota karne ke liye */
+  .panchang-day-top svg {
+    width: 11px;
+    height: 11px;
+    flex-shrink: 0;
+  }
+
+  .panchang-day-tithi {
+    font-size: 0.48rem;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .panchang-ekadashi-label,
+  .panchang-festival-label {
+    font-size: 0.45rem;
+    padding: 1px 2px;
+    border-radius: 3px;
+    line-height: 1.1;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
