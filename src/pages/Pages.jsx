@@ -20,12 +20,20 @@ import {
     Edit3,
     CloudSun,
     CalendarCheck,
+    Cake,
+    Camera,
+    MapPinned,
+    X,
+    Heart,
+    UsersRound,
+    ChevronDown,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import PanchangCalendar from "./PanchangCalendar";
 import "../panchang.css";
+import "../friends-birthdays.css";
 const fade = {
     initial: { opacity: 0, y: 12 },
     animate: { opacity: 1, y: 0 },
@@ -268,45 +276,40 @@ export function Dashboard() {
     );
 }
 const blank = {
-    name: "",
-    email: "",
-    phone: "",
-    birthDate: "",
-    gender: "",
-    address: "",
-    city: "",
-    photo: "",
-    avatar: "sun",
+    name: "", email: "", phone: "", birthDate: "", gender: "",
+    address: "", city: "", photo: "", avatar: "person-01",
+    latitude: null, longitude: null,
 };
+
+// Human-style illustrated avatars. The seed is persisted in MongoDB as `avatar`.
 const avatarChoices = [
-    { id: "sun", emoji: "🌞", label: "Sunny" },
-    { id: "flower", emoji: "🌸", label: "Flower" },
-    { id: "star", emoji: "⭐", label: "Star" },
-    { id: "moon", emoji: "🌙", label: "Moon" },
-    { id: "bear", emoji: "🐻", label: "Bear" },
-    { id: "cat", emoji: "🐱", label: "Cat" },
-    { id: "fox", emoji: "🦊", label: "Fox" },
-    { id: "panda", emoji: "🐼", label: "Panda" },
-    { id: "butterfly", emoji: "🦋", label: "Butterfly" },
-    { id: "heart", emoji: "💜", label: "Heart" },
-    { id: "rocket", emoji: "🚀", label: "Rocket" },
-    { id: "leaf", emoji: "🌿", label: "Leaf" },
+    { id: "person-01", label: "Aarav", gender: "Man" },
+    { id: "person-02", label: "Rohan", gender: "Man" },
+    { id: "person-03", label: "Kabir", gender: "Man" },
+    { id: "person-04", label: "Vivaan", gender: "Man" },
+    { id: "person-05", label: "Anaya", gender: "Woman" },
+    { id: "person-06", label: "Diya", gender: "Woman" },
+    { id: "person-07", label: "Meera", gender: "Woman" },
+    { id: "person-08", label: "Ira", gender: "Woman" },
+    { id: "person-09", label: "Dev", gender: "Man" },
+    { id: "person-10", label: "Arjun", gender: "Man" },
+    { id: "person-11", label: "Kiara", gender: "Woman" },
+    { id: "person-12", label: "Aadhya", gender: "Woman" },
 ];
+function avatarUrl(id) {
+    return `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(id || "person-01")}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf`;
+}
 function Avatar({ person, size = "normal" }) {
-    const choice =
-        avatarChoices.find((a) => a.id === person?.avatar) || avatarChoices[0];
+    const [failed, setFailed] = useState(false);
+    const choice = avatarChoices.find((a) => a.id === person?.avatar) || avatarChoices[0];
     return (
-        <div
-            className={`friend-avatar ${size === "large" ? "friend-avatar-large" : ""}`}
-        >
+        <div className={`ms-avatar ${size === "large" ? "ms-avatar-large" : ""}`}>
             {person?.photo ? (
-                <img
-                    src={person.photo}
-                    alt={person.name || "Friend"}
-                    loading="lazy"
-                />
+                <img src={person.photo} alt={person.name || "Friend"} loading="lazy" />
+            ) : !failed ? (
+                <img src={avatarUrl(choice.id)} alt={`${choice.label} avatar`} loading="lazy" onError={() => setFailed(true)} />
             ) : (
-                <span>{choice.emoji}</span>
+                <span>{(person?.name || "F").slice(0, 1).toUpperCase()}</span>
             )}
         </div>
     );
@@ -317,12 +320,71 @@ function daysUntilBirthday(date) {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     let next = new Date(now.getFullYear(), d.getMonth(), d.getDate());
     if (next < today) next.setFullYear(next.getFullYear() + 1);
-    return {
-        days: Math.round((next - today) / 86400000),
-        next,
-        age: next.getFullYear() - d.getFullYear(),
-    };
+    return { days: Math.round((next - today) / 86400000), next, age: next.getFullYear() - d.getFullYear() };
 }
+
+// Leaflet is loaded on demand so no extra npm package is required.
+function MapPicker({ latitude, longitude, onPick }) {
+    const mapEl = useRef(null);
+    const mapRef = useRef(null);
+    const markerRef = useRef(null);
+    const [mapReady, setMapReady] = useState(false);
+    const [mapError, setMapError] = useState("");
+    useEffect(() => {
+        let cancelled = false;
+        const loadCss = () => {
+            if (document.querySelector("#myspace-leaflet-css")) return;
+            const link = document.createElement("link");
+            link.id = "myspace-leaflet-css";
+            link.rel = "stylesheet";
+            link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+            document.head.appendChild(link);
+        };
+        const loadScript = () => new Promise((resolve, reject) => {
+            if (window.L) return resolve(window.L);
+            const existing = document.querySelector("#myspace-leaflet-js");
+            if (existing) { existing.addEventListener("load", () => resolve(window.L), { once: true }); existing.addEventListener("error", reject, { once: true }); return; }
+            const script = document.createElement("script");
+            script.id = "myspace-leaflet-js";
+            script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+            script.onload = () => resolve(window.L);
+            script.onerror = reject;
+            document.body.appendChild(script);
+        });
+        loadCss();
+        loadScript().then((L) => {
+            if (cancelled || !mapEl.current || mapRef.current) return;
+            const initial = latitude != null && longitude != null ? [Number(latitude), Number(longitude)] : [23.0225, 72.5714];
+            const map = L.map(mapEl.current).setView(initial, latitude != null ? 15 : 11);
+            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" }).addTo(map);
+            mapRef.current = map;
+            if (latitude != null && longitude != null) markerRef.current = L.marker(initial).addTo(map);
+            map.on("click", (event) => {
+                const point = { latitude: Number(event.latlng.lat.toFixed(6)), longitude: Number(event.latlng.lng.toFixed(6)) };
+                if (markerRef.current) markerRef.current.setLatLng(event.latlng);
+                else markerRef.current = L.marker(event.latlng).addTo(map);
+                onPick(point);
+            });
+            setMapReady(true);
+            setTimeout(() => map.invalidateSize(), 100);
+        }).catch(() => setMapError("Map could not load. Check your internet connection and try again."));
+        return () => { cancelled = true; if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; markerRef.current = null; } };
+    }, []);
+    useEffect(() => {
+        const map = mapRef.current;
+        if (!map || latitude == null || longitude == null) return;
+        const point = [Number(latitude), Number(longitude)];
+        map.setView(point, 15);
+        if (markerRef.current) markerRef.current.setLatLng(point);
+        else markerRef.current = window.L.marker(point).addTo(map);
+    }, [latitude, longitude]);
+    return <div className="ms-map-wrap">
+        <div className="ms-map-top"><span><MapPinned size={16}/> Select exact location</span><small>{mapReady ? "Click anywhere on the map to drop a pin" : "Loading map…"}</small></div>
+        <div className="ms-map" ref={mapEl}>{mapError && <div className="ms-map-error">{mapError}</div>}</div>
+        <div className="ms-coordinates">{latitude != null && longitude != null ? `Selected: ${latitude}, ${longitude}` : "No pin selected · Default map: Ahmedabad"}</div>
+    </div>;
+}
+
 export function Friends() {
     const [friends, setFriends] = useState([]);
     const [query, setQuery] = useState("");
@@ -332,543 +394,129 @@ export function Friends() {
     const [busy, setBusy] = useState(false);
     const [photoFile, setPhotoFile] = useState(null);
     const [photoPreview, setPhotoPreview] = useState("");
+    const [avatarTab, setAvatarTab] = useState("all");
     async function load() {
-        try {
-            setFriends((await api.get("/friends")).data.friends);
-        } catch (e) {
-            toast.error("Could not load friends");
-        }
+        try { setFriends((await api.get("/friends")).data.friends || []); }
+        catch { toast.error("Could not load friends"); }
     }
-    useEffect(() => {
-        load();
-    }, []);
-    const filtered = friends.filter((f) =>
-        [f.name, f.email, f.phone, f.city]
-            .join(" ")
-            .toLowerCase()
-            .includes(query.toLowerCase()),
-    );
+    useEffect(() => { load(); }, []);
+    const filtered = friends.filter((f) => [f.name, f.email, f.phone, f.city, f.address].join(" ").toLowerCase().includes(query.toLowerCase()));
+    const withBirthdays = friends.filter((f) => f.birthDate).length;
     function open(f = null) {
         setEditing(f ? f._id : null);
-        setForm(
-            f
-                ? {
-                      ...blank,
-                      ...f,
-                      birthDate: f.birthDate
-                          ? new Date(f.birthDate).toISOString().slice(0, 10)
-                          : "",
-                  }
-                : blank,
-        );
-        setPhotoFile(null);
-        setPhotoPreview(f?.photo || "");
-        setShow(true);
+        setForm(f ? { ...blank, ...f, birthDate: f.birthDate ? new Date(f.birthDate).toISOString().slice(0, 10) : "" } : { ...blank });
+        setPhotoFile(null); setPhotoPreview(f?.photo || ""); setAvatarTab("all"); setShow(true);
     }
     function choosePhoto(e) {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        if (!file.type.startsWith("image/"))
-            return toast.error("Please choose an image file");
-        if (file.size > 5 * 1024 * 1024)
-            return toast.error("Image must be 5 MB or smaller");
-        setPhotoFile(file);
-        setPhotoPreview(URL.createObjectURL(file));
+        const file = e.target.files?.[0]; if (!file) return;
+        if (!file.type.startsWith("image/")) return toast.error("Please choose an image file");
+        if (file.size > 5 * 1024 * 1024) return toast.error("Image must be 5 MB or smaller");
+        setPhotoFile(file); setPhotoPreview(URL.createObjectURL(file));
     }
     async function save(e) {
-        e.preventDefault();
-        setBusy(true);
+        e.preventDefault(); setBusy(true);
         try {
+            const payload = { ...form, latitude: form.latitude == null ? null : Number(form.latitude), longitude: form.longitude == null ? null : Number(form.longitude) };
             let friendId = editing;
-            if (editing) await api.patch(`/friends/${editing}`, form);
-            else {
-                const { data } = await api.post("/friends", form);
-                friendId = data.friend._id;
-            }
-            if (photoFile) {
-                const fd = new FormData();
-                fd.append("photo", photoFile);
-                fd.append("friendId", friendId);
-                await api.post("/friends/photo", fd);
-            }
-            toast.success(editing ? "Friend updated" : "Friend added");
-            setShow(false);
-            load();
-        } catch (err) {
-            toast.error(err.response?.data?.message || "Save failed");
-        } finally {
-            setBusy(false);
-        }
+            if (editing) await api.patch(`/friends/${editing}`, payload);
+            else { const { data } = await api.post("/friends", payload); friendId = data.friend._id; }
+            if (photoFile) { const fd = new FormData(); fd.append("photo", photoFile); fd.append("friendId", friendId); await api.post("/friends/photo", fd); }
+            toast.success(editing ? "Friend updated" : "Friend added"); setShow(false); await load();
+        } catch (err) { toast.error(err.response?.data?.message || "Save failed"); }
+        finally { setBusy(false); }
     }
     async function importFile(e) {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const fd = new FormData();
-        fd.append("file", file);
-        try {
-            const { data } = await api.post("/friends/import", fd);
-            toast.success(data.message);
-            load();
-        } catch (err) {
-            toast.error(err.response?.data?.message || "Import failed");
-        }
+        const file = e.target.files?.[0]; if (!file) return;
+        const fd = new FormData(); fd.append("file", file);
+        try { const { data } = await api.post("/friends/import", fd); toast.success(data.message); load(); }
+        catch (err) { toast.error(err.response?.data?.message || "Import failed"); }
         e.target.value = "";
     }
     async function remove(id) {
-        if (!confirm("Delete this friend?")) return;
-        try {
-            await api.delete(`/friends/${id}`);
-            toast.success("Friend deleted");
-            load();
-        } catch {
-            toast.error("Delete failed");
-        }
+        if (!window.confirm("Delete this friend?")) return;
+        try { await api.delete(`/friends/${id}`); toast.success("Friend deleted"); load(); }
+        catch { toast.error("Delete failed"); }
     }
-    return (
-        <>
-            <Heading
-                eyebrow="YOUR PEOPLE"
-                title="Friends"
-                description="A thoughtful little directory for the people who matter."
-                action={
-                    <div className="heading-actions">
-                        <label className="secondary-btn upload-btn">
-                            <Upload size={16} /> Import Excel
-                            <input
-                                type="file"
-                                accept=".xlsx,.xls"
-                                onChange={importFile}
-                                hidden
-                            />
-                        </label>
-                        <button
-                            className="primary-small"
-                            onClick={() => open()}
-                        >
-                            <Plus size={16} /> Add friend
-                        </button>
-                    </div>
-                }
-            />
-            <div className="toolbar">
-                <div className="search-box">
-                    <Search size={17} />
-                    <input
-                        placeholder="Search by name, email, phone..."
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                    />
-                </div>
-                <span className="result-count">{filtered.length} contacts</span>
+    const visibleAvatars = avatarChoices.filter((a) => avatarTab === "all" || a.gender === avatarTab);
+    return <div className="ms-page">
+        <div className="ms-page-heading">
+            <div><span className="ms-eyebrow">YOUR PEOPLE, ALL IN ONE PLACE</span><h1><UsersRound/> My Friends</h1><p>Keep the details of your favourite people close.</p></div>
+            <div className="ms-heading-actions">
+                <label className="ms-btn ms-btn-soft"><Upload size={16}/> Import Excel<input type="file" accept=".xlsx,.xls" onChange={importFile} hidden/></label>
+                <button className="ms-btn ms-btn-primary" onClick={() => open()}><Plus size={17}/> Add Friend</button>
             </div>
-            {filtered.length ? (
-                <div className="friends-grid">
-                    {filtered.map((f, i) => (
-                        <motion.article
-                            layout
-                            {...fade}
-                            className="friend-card friend-card-refined"
-                            key={f._id}
-                        >
-                            <div className="friend-card-top">
-                                <Avatar person={f} />
-                                <button
-                                    className="icon-button"
-                                    onClick={() => open(f)}
-                                    aria-label={`Edit ${f.name}`}
-                                >
-                                    <Edit3 size={16} />
-                                </button>
-                            </div>
-                            <h3>{f.name}</h3>
-                            <span className="friend-city">
-                                <MapPin size={13} />
-                                {f.city || "Location not added"}
-                            </span>
-                            <div className="friend-details">
-                                {f.email && (
-                                    <span>
-                                        <Mail size={14} />
-                                        {f.email}
-                                    </span>
-                                )}
-                                {f.phone && (
-                                    <span>
-                                        <Phone size={14} />
-                                        {f.phone}
-                                    </span>
-                                )}
-                                {f.birthDate && (
-                                    <span>
-                                        <Gift size={14} />
-                                        {new Date(
-                                            f.birthDate,
-                                        ).toLocaleDateString("en-IN", {
-                                            day: "numeric",
-                                            month: "short",
-                                            year: "numeric",
-                                        })}
-                                    </span>
-                                )}
-                            </div>
-                            <div className="friend-card-footer">
-                                <span>{f.gender || "Friend"}</span>
-                                <button
-                                    className="delete-link"
-                                    onClick={() => remove(f._id)}
-                                >
-                                    <Trash2 size={14} /> Remove
-                                </button>
-                            </div>
-                        </motion.article>
-                    ))}
+        </div>
+        <div className="ms-friend-stats">
+            <div><span className="ms-stat-icon violet"><UsersRound/></span><small>Total friends</small><strong>{friends.length}</strong><em>Your circle</em></div>
+            <div><span className="ms-stat-icon peach"><Cake/></span><small>Have birthdays</small><strong>{withBirthdays}</strong><em>Birthday reminders</em></div>
+            <div><span className="ms-stat-icon mint"><MapPin/></span><small>Cities</small><strong>{new Set(friends.map(f => f.city).filter(Boolean)).size}</strong><em>Places connected</em></div>
+            <div><span className="ms-stat-icon pink"><Heart/></span><small>Saved contacts</small><strong>{filtered.length}</strong><em>Matching contacts</em></div>
+        </div>
+        <div className="ms-friends-toolbar"><div className="ms-search"><Search size={18}/><input placeholder="Search name, email, phone or city…" value={query} onChange={e => setQuery(e.target.value)}/></div><span>{filtered.length} contacts</span></div>
+        {filtered.length ? <div className="ms-friends-grid">{filtered.map((f, i) => {
+            const birthday = f.birthDate ? daysUntilBirthday(f.birthDate) : null;
+            return <motion.article layout {...fade} className="ms-friend-card" key={f._id}>
+                <div className={`ms-card-glow glow-${i % 4}`}/><button className="ms-card-edit" onClick={() => open(f)} aria-label={`Edit ${f.name}`}><Edit3 size={16}/></button>
+                <div className="ms-friend-main"><Avatar person={f}/><div><h3>{f.name}</h3><p><MapPin size={13}/>{f.city || "Location not added"}</p></div></div>
+                {birthday && <div className="ms-friend-bday"><Gift size={14}/><span>{new Date(f.birthDate).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span><b>{birthday.days === 0 ? "Today" : `${birthday.days} days`}</b></div>}
+                <div className="ms-friend-contact">{f.email && <span><Mail size={14}/>{f.email}</span>}{f.phone && <span><Phone size={14}/>{f.phone}</span>}</div>
+                <div className="ms-friend-foot"><span>{f.gender || "Friend"}</span><button onClick={() => remove(f._id)}><Trash2 size={14}/> Remove</button></div>
+            </motion.article>;
+        })}</div> : <div className="ms-empty"><UsersRound size={32}/><h3>{query ? "No matching friends" : "Your circle starts here"}</h3><p>{query ? "Try another search." : "Add a friend or import your Excel contact list."}</p>{!query && <button className="ms-btn ms-btn-primary" onClick={() => open()}><Plus size={16}/> Add your first friend</button>}</div>}
+        {show && <div className="ms-modal-backdrop" onClick={() => setShow(false)}><div className="ms-friend-modal" onClick={e => e.stopPropagation()}>
+            <div className="ms-modal-heading"><div><span className="ms-eyebrow">PERSONAL CONTACT</span><h2>{editing ? "Edit friend" : "Add a friend"}</h2><p>Add a photo or choose an illustrated person avatar.</p></div><button onClick={() => setShow(false)} aria-label="Close"><X/></button></div>
+            <form onSubmit={save}>
+                <div className="ms-avatar-area"><Avatar person={{ ...form, photo: photoPreview }}/><div className="ms-avatar-actions"><label className="ms-btn ms-btn-soft"><Camera size={15}/> Upload photo<input type="file" accept="image/*" onChange={choosePhoto} hidden/></label>{photoPreview && <button type="button" className="ms-text-btn" onClick={() => { setPhotoFile(null); setPhotoPreview(""); setForm(v => ({ ...v, photo: "" })); }}>Remove photo</button>}<small>Or select an avatar below · JPG/PNG/WebP · max 5 MB</small></div></div>
+                <div className="ms-avatar-picker-head"><b>Choose an avatar</b><div><button type="button" className={avatarTab === "all" ? "active" : ""} onClick={() => setAvatarTab("all")}>All</button><button type="button" className={avatarTab === "Man" ? "active" : ""} onClick={() => setAvatarTab("Man")}>Men</button><button type="button" className={avatarTab === "Woman" ? "active" : ""} onClick={() => setAvatarTab("Woman")}>Women</button></div></div>
+                <div className="ms-avatar-grid">{visibleAvatars.map(a => <button type="button" key={a.id} title={a.label} className={form.avatar === a.id && !photoPreview ? "selected" : ""} onClick={() => { setForm(v => ({ ...v, avatar: a.id, photo: "" })); setPhotoFile(null); setPhotoPreview(""); }}><img src={avatarUrl(a.id)} alt={a.label}/><span>{a.label}</span></button>)}</div>
+                <div className="ms-form-grid">
+                    <label><span>Full name *</span><input required value={form.name} onChange={e => setForm(v => ({ ...v, name: e.target.value }))} placeholder="Friend's full name"/></label>
+                    <label><span>Email address</span><input type="email" value={form.email} onChange={e => setForm(v => ({ ...v, email: e.target.value }))} placeholder="name@example.com"/></label>
+                    <label><span>Mobile number</span><input type="tel" value={form.phone} onChange={e => setForm(v => ({ ...v, phone: e.target.value }))} placeholder="Mobile number"/></label>
+                    <label><span>Date of birth</span><input type="date" value={form.birthDate} onChange={e => setForm(v => ({ ...v, birthDate: e.target.value }))}/></label>
+                    <label><span>Gender</span><select value={form.gender} onChange={e => setForm(v => ({ ...v, gender: e.target.value }))}><option value="">Select gender</option><option>Male</option><option>Female</option><option>Other</option></select></label>
+                    <label><span>City</span><input value={form.city} onChange={e => setForm(v => ({ ...v, city: e.target.value }))} placeholder="e.g. Ahmedabad"/></label>
+                    <label className="ms-form-full"><span>Address</span><textarea rows="2" value={form.address} onChange={e => setForm(v => ({ ...v, address: e.target.value }))} placeholder="House, street, area…"/></label>
                 </div>
-            ) : (
-                <div className="empty-state">
-                    <div className="empty-icon">
-                        <Users size={28} />
-                    </div>
-                    <h3>
-                        {query
-                            ? "No matching friends"
-                            : "Your circle starts here"}
-                    </h3>
-                    <p>
-                        {query
-                            ? "Try another search."
-                            : "Add a friend manually or import your existing Excel contact list."}
-                    </p>
-                    {!query && (
-                        <button
-                            className="primary-small"
-                            onClick={() => open()}
-                        >
-                            <Plus size={16} /> Add your first friend
-                        </button>
-                    )}
-                </div>
-            )}
-            {show && (
-                <div className="modal-backdrop" onClick={() => setShow(false)}>
-                    <div
-                        className="modal friend-modal"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="modal-head">
-                            <div>
-                                <h2>
-                                    {editing ? "Edit friend" : "Add a friend"}
-                                </h2>
-                                <p>Add a photo or choose a friendly avatar.</p>
-                            </div>
-                            <button
-                                className="icon-button"
-                                onClick={() => setShow(false)}
-                            >
-                                ✕
-                            </button>
-                        </div>
-                        <form onSubmit={save} className="friend-form">
-                            <div className="friend-visual-picker">
-                                <div className="photo-preview">
-                                    <Avatar
-                                        person={{
-                                            ...form,
-                                            photo: photoPreview,
-                                        }}
-                                        size="large"
-                                    />
-                                </div>
-                                <div className="photo-actions">
-                                    <label className="secondary-btn upload-btn">
-                                        <Upload size={15} /> Upload photo
-                                        <input
-                                            type="file"
-                                            accept="image/*"
-                                            onChange={choosePhoto}
-                                            hidden
-                                        />
-                                    </label>
-                                    {photoPreview && (
-                                        <button
-                                            type="button"
-                                            className="text-action"
-                                            onClick={() => {
-                                                setPhotoFile(null);
-                                                setPhotoPreview("");
-                                                setForm({ ...form, photo: "" });
-                                            }}
-                                        >
-                                            Remove photo
-                                        </button>
-                                    )}
-                                    <small>JPG, PNG or WebP · Max 5 MB</small>
-                                </div>
-                            </div>
-                            <div className="avatar-picker-wrap">
-                                <span className="field-label">
-                                    Or choose an avatar
-                                </span>
-                                <div className="avatar-picker">
-                                    {avatarChoices.map((a) => (
-                                        <button
-                                            type="button"
-                                            key={a.id}
-                                            className={`avatar-choice ${form.avatar === a.id && !photoPreview ? "selected" : ""}`}
-                                            title={a.label}
-                                            onClick={() => {
-                                                setForm({
-                                                    ...form,
-                                                    avatar: a.id,
-                                                    photo: "",
-                                                });
-                                                setPhotoFile(null);
-                                                setPhotoPreview("");
-                                            }}
-                                        >
-                                            {a.emoji}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                            {[
-                                ["name", "Full name", "text"],
-                                ["email", "Email address", "email"],
-                                ["phone", "Mobile number", "tel"],
-                                ["birthDate", "Date of birth", "date"],
-                                ["gender", "Gender", "text"],
-                                ["city", "City", "text"],
-                            ].map(([k, l, t]) => (
-                                <label className="field" key={k}>
-                                    <span>{l}</span>
-                                    <input
-                                        className="plain-input"
-                                        type={t}
-                                        value={form[k] || ""}
-                                        onChange={(e) =>
-                                            setForm({
-                                                ...form,
-                                                [k]: e.target.value,
-                                            })
-                                        }
-                                        required={k === "name"}
-                                    />
-                                </label>
-                            ))}
-                            <label className="field full-field">
-                                <span>Address</span>
-                                <textarea
-                                    className="plain-input"
-                                    value={form.address}
-                                    onChange={(e) =>
-                                        setForm({
-                                            ...form,
-                                            address: e.target.value,
-                                        })
-                                    }
-                                />
-                            </label>
-                            <div className="modal-actions">
-                                <button
-                                    type="button"
-                                    className="secondary-btn"
-                                    onClick={() => setShow(false)}
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    className="primary-small"
-                                    disabled={busy}
-                                >
-                                    {busy ? "Saving..." : "Save friend"}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
-        </>
-    );
+                <MapPicker latitude={form.latitude} longitude={form.longitude} onPick={({ latitude, longitude }) => setForm(v => ({ ...v, latitude, longitude }))}/>
+                <div className="ms-modal-actions"><button type="button" className="ms-btn ms-btn-soft" onClick={() => setShow(false)}>Cancel</button><button className="ms-btn ms-btn-primary" disabled={busy}>{busy ? "Saving…" : editing ? "Save changes" : "Save friend"}</button></div>
+            </form>
+        </div></div>}
+    </div>;
 }
+
 export function Birthdays() {
     const [friends, setFriends] = useState([]);
-    const [view, setView] = useState("upcoming");
-    useEffect(() => {
-        api.get("/friends")
-            .then((r) => setFriends(r.data.friends.filter((f) => f.birthDate)))
-            .catch(() => {});
-    }, []);
-    const list = friends
-        .map((f) => ({ ...f, ...daysUntilBirthday(f.birthDate) }))
-        .sort((a, b) => a.days - b.days);
-    const today = list.filter((f) => f.days === 0);
+    const [view, setView] = useState("all");
+    const [month, setMonth] = useState(new Date().getMonth());
+    const [year, setYear] = useState(new Date().getFullYear());
+    useEffect(() => { api.get("/friends").then(r => setFriends((r.data.friends || []).filter(f => f.birthDate))).catch(() => toast.error("Could not load birthdays")); }, []);
+    const list = friends.map(f => ({ ...f, ...daysUntilBirthday(f.birthDate) })).sort((a, b) => a.days - b.days);
+    const today = list.filter(f => f.days === 0);
     const next = list[0];
-    const groups = [
-        {
-            label: "Coming up next",
-            items: list.filter((f) => f.days > 0 && f.days <= 30),
-        },
-        { label: "Later this year", items: list.filter((f) => f.days > 30) },
-    ].filter((g) => g.items.length);
-    return (
-        <>
-            <Heading
-                eyebrow="LITTLE MOMENTS, BIG MEANING"
-                title="Birthdays"
-                description="A cheerful birthday wall for the people you never want to forget."
-            />
-            <div className="birthday-hero birthday-hero-modern">
-                <div>
-                    <span className="eyebrow">
-                        {today.length ? "TODAY IS SPECIAL" : "NEXT CELEBRATION"}
-                    </span>
-                    <h2>
-                        {today.length
-                            ? `${today.length} birthday${today.length > 1 ? "s" : ""} today!`
-                            : next
-                              ? `${next.days} ${next.days === 1 ? "day" : "days"} to go`
-                              : "Your next happy moment is waiting"}
-                    </h2>
-                    <p>
-                        {today.length
-                            ? today.map((f) => f.name).join(", ")
-                            : next
-                              ? `${next.name}'s birthday is coming up on ${next.next.toLocaleDateString("en-IN", { day: "numeric", month: "long" })}.`
-                              : "Add birth dates in Friends to build your birthday wall."}
-                    </p>
-                </div>
-                <div className="birthday-hero-art">
-                    <span>🎂</span>
-                    <i>✦</i>
-                </div>
-            </div>
-            <div className="birthday-toolbar">
-                <div>
-                    <h2>Birthday wall</h2>
-                    <p>{list.length} people · sorted by next birthday</p>
-                </div>
-                <div className="view-switch">
-                    <button
-                        className={view === "upcoming" ? "active" : ""}
-                        onClick={() => setView("upcoming")}
-                    >
-                        Upcoming
-                    </button>
-                    <button
-                        className={view === "all" ? "active" : ""}
-                        onClick={() => setView("all")}
-                    >
-                        All birthdays
-                    </button>
-                </div>
-            </div>
-            {!list.length ? (
-                <div className="empty-state">
-                    <Gift size={30} />
-                    <h3>No birthdays added yet</h3>
-                    <p>
-                        Add birth dates to your friends' profiles and they will
-                        appear here.
-                    </p>
-                </div>
-            ) : view === "all" ? (
-                <div className="birthday-wall">
-                    {list.map((f, i) => (
-                        <motion.article
-                            {...fade}
-                            className="birthday-card"
-                            key={f._id}
-                        >
-                            <div className="birthday-card-top">
-                                <Avatar person={f} />
-                                <span className="birthday-month">
-                                    {f.next
-                                        .toLocaleDateString("en-IN", {
-                                            month: "short",
-                                        })
-                                        .toUpperCase()}
-                                </span>
-                            </div>
-                            <h3>{f.name}</h3>
-                            <p>
-                                {f.next.toLocaleDateString("en-IN", {
-                                    day: "numeric",
-                                    month: "long",
-                                })}
-                            </p>
-                            <div className="birthday-card-bottom">
-                                <span>Turning {f.age}</span>
-                                <b>
-                                    {f.days === 0 ? "Today" : `${f.days} days`}
-                                </b>
-                            </div>
-                        </motion.article>
-                    ))}
-                </div>
-            ) : (
-                <div className="birthday-groups">
-                    {today.length > 0 && (
-                        <section className="birthday-group">
-                            <div className="birthday-group-heading">
-                                <h3>Celebrating today</h3>
-                                <span>{today.length}</span>
-                            </div>
-                            <div className="birthday-wall">
-                                {today.map((f) => (
-                                    <BirthdayCard key={f._id} friend={f} />
-                                ))}
-                            </div>
-                        </section>
-                    )}
-                    {groups.map((g) => (
-                        <section className="birthday-group" key={g.label}>
-                            <div className="birthday-group-heading">
-                                <h3>{g.label}</h3>
-                                <span>{g.items.length}</span>
-                            </div>
-                            <div className="birthday-wall">
-                                {g.items.map((f) => (
-                                    <BirthdayCard key={f._id} friend={f} />
-                                ))}
-                            </div>
-                        </section>
-                    ))}
-                </div>
-            )}
-        </>
-    );
+    const thisMonth = list.filter(f => f.next.getMonth() === new Date().getMonth());
+    const visible = view === "30" ? list.filter(f => f.days <= 30) : view === "90" ? list.filter(f => f.days <= 90) : list;
+    const monthStart = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const monthName = new Date(year, month, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+    function shiftMonth(amount) { const d = new Date(year, month + amount, 1); setMonth(d.getMonth()); setYear(d.getFullYear()); }
+    const birthdaysOn = (day) => friends.filter(f => { const d = new Date(f.birthDate); return d.getDate() === day && d.getMonth() === month; });
+    return <div className="ms-page ms-birthday-page">
+        <div className="ms-page-heading"><div><span className="ms-eyebrow">LITTLE MOMENTS, BIG MEANING</span><h1><Cake/> Birthdays</h1><p>Never miss a chance to celebrate your favourite people.</p></div></div>
+        <div className="ms-birthday-top-grid">
+            <section className="ms-next-birthday"><div><span className="ms-eyebrow">{today.length ? "CELEBRATING TODAY" : "NEXT CELEBRATION"}</span><h2>{today.length ? `${today.length} birthday${today.length > 1 ? "s" : ""} today!` : next ? `${next.days} ${next.days === 1 ? "day" : "days"} to go` : "Your next happy moment is waiting"}</h2><p>{today.length ? today.map(f => f.name).join(", ") : next ? `${next.name}'s birthday is on ${next.next.toLocaleDateString("en-IN", { day: "numeric", month: "long" })}.` : "Add birthdays from the Friends section."}</p>{next && <div className="ms-next-person"><Avatar person={next}/><b>{next.name}</b><span>{next.next.toLocaleDateString("en-IN", { day: "numeric", month: "long" })}</span></div>}</div><div className="ms-cake-art">🎂<span>✦</span><i>🎈</i></div></section>
+            <section className="ms-month-agenda"><h3><CalendarDays size={18}/> This month</h3>{thisMonth.length ? thisMonth.slice(0, 4).map(f => <div key={f._id}><b>{new Date(f.birthDate).getDate()} {new Date(f.birthDate).toLocaleDateString("en-IN", { month: "short" })}</b><span>{f.name}</span></div>) : <p>No birthdays this month.</p>}</section>
+            <section className="ms-birthday-overview"><h3><Heart size={17}/> Birthday overview</h3><div className="ms-overview-number"><strong>{list.length}</strong><span>saved birthdays</span></div><div className="ms-overview-bars"><span style={{ width: `${list.length ? (list.filter(f => f.days <= 30).length / list.length) * 100 : 0}%` }}/></div><small>{list.filter(f => f.days <= 30).length} coming in the next 30 days</small></section>
+        </div>
+        <div className="ms-birthday-layout">
+            <section className="ms-birthday-list"><div className="ms-list-heading"><div><h2>Upcoming birthdays</h2><p>{visible.length} people · nearest first</p></div><div className="ms-birthday-filters"><button className={view === "all" ? "active" : ""} onClick={() => setView("all")}>All</button><button className={view === "30" ? "active" : ""} onClick={() => setView("30")}>30 days</button><button className={view === "90" ? "active" : ""} onClick={() => setView("90")}>90 days</button></div></div>
+                {visible.length ? <div className="ms-birthday-cards">{visible.map(f => <motion.article {...fade} layout key={f._id} className="ms-birthday-card"><Avatar person={f}/><div className="ms-birthday-card-info"><b>{f.name}</b><span><Cake size={13}/>{f.next.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span></div><strong>{f.days === 0 ? "Today" : f.days === 1 ? "Tomorrow" : `${f.days} days`}</strong></motion.article>)}</div> : <div className="ms-empty"><Cake size={30}/><h3>No birthdays here yet</h3><p>Add a date of birth in a friend's profile to see it here.</p></div>}
+            </section>
+            <aside className="ms-mini-calendar"><div className="ms-calendar-head"><button onClick={() => shiftMonth(-1)} aria-label="Previous month">‹</button><h3>{monthName}</h3><button onClick={() => shiftMonth(1)} aria-label="Next month">›</button></div><div className="ms-calendar-grid">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => <b key={d}>{d}</b>)}{Array.from({ length: monthStart }, (_, i) => <span key={`blank-${i}`}/>)}{Array.from({ length: daysInMonth }, (_, i) => { const day = i + 1; const people = birthdaysOn(day); return <button key={day} className={`${people.length ? "has-birthday" : ""} ${new Date().getDate() === day && new Date().getMonth() === month && new Date().getFullYear() === year ? "is-today" : ""}`} title={people.map(f => f.name).join(", ") || ""}>{day}{people.length > 0 && <i/>}</button>; })}</div><div className="ms-calendar-legend"><span><i/> Birthday</span><span><i/> Today</span></div></aside>
+        </div>
+    </div>;
 }
-function BirthdayCard({ friend: f }) {
-    return (
-        <motion.article {...fade} className="birthday-card">
-            <div className="birthday-card-top">
-                <Avatar person={f} />
-                <span className="birthday-month">
-                    {f.next
-                        .toLocaleDateString("en-IN", { month: "short" })
-                        .toUpperCase()}
-                </span>
-            </div>
-            <h3>{f.name}</h3>
-            <p>
-                {f.next.toLocaleDateString("en-IN", {
-                    day: "numeric",
-                    month: "long",
-                })}
-            </p>
-            <div className="birthday-card-bottom">
-                <span>Turning {f.age}</span>
-                <b>
-                    {f.days === 0
-                        ? "Today"
-                        : f.days === 1
-                          ? "Tomorrow"
-                          : `${f.days} days`}
-                </b>
-            </div>
-        </motion.article>
-    );
-}
+
 export function Calendar() {
     return (
         <>
